@@ -66,7 +66,7 @@ svg{width:100%;height:auto;display:block}
 
 <script>
 // ---------- Plan (edit here to change exercises) ----------
-var PLANS = {
+var DEFAULT_PLANS = {
   A: {name:"Full Body A", ex:[
     {id:"smith_bench",  n:"A1 - Smith machine bench press", s:4, lo:6,  hi:8,  rest:0,   t:"SUPERSET with A2: no rest between"},
     {id:"lat_pd",       n:"A2 - Lat pulldown",              s:4, lo:8,  hi:10, rest:90,  t:"Rest 90 s after both, then repeat"},
@@ -144,7 +144,25 @@ function cacheSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function today(){var d=new Date();return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())}
 function p2(n){return n<10?"0"+n:""+n}
 function $(id){return document.getElementById(id)}
-var EX={},PLAN_OF={};for(var pk in PLANS)PLANS[pk].ex.forEach(function(e){EX[e.id]=e;});
+// The plan comes from the "Plan" tab of your Google Sheet (rows: Workout, Order, ExID, Exercise, Sets, RepsLow, RepsHigh, RestSec, Notes, Seconds).
+// If the sheet has no valid plan yet, the built-in default above is used.
+var PLANS={},EX={};
+function applyPlan(rows){
+  var P={A:{name:"Full Body A",ex:[]},B:{name:"Full Body B",ex:[]},M:{name:"Apartment 25-min",ex:[]}},ok=0;
+  (rows||[]).slice().sort(function(a,b){return (+a[1]||0)-(+b[1]||0)}).forEach(function(r){
+    var w=String(r[0]).trim().toUpperCase();if(!P[w])return;
+    var id=String(r[2]).trim(),nm=String(r[3]).trim(),n=Math.round(+r[4]),lo=+r[5],hi=+r[6],rest=+r[7];
+    if(!id||!nm||!(n>0)||!(lo>0))return;
+    if(!(hi>=lo))hi=lo;if(!(rest>=0))rest=0;
+    P[w].ex.push({id:id,n:nm,s:n,lo:lo,hi:hi,rest:rest,t:String(r[8]==null?"":r[8]),sec:String(r[9]==null?"":r[9]).trim().toUpperCase()==="Y"?1:0});ok++;
+  });
+  if(!P.A.ex.length||!P.B.ex.length)P=DEFAULT_PLANS;   // sheet plan unusable: fall back
+  PLANS=P;EX={};
+  for(var k in PLANS)PLANS[k].ex.forEach(function(e){if(!EX[e.id])EX[e.id]=e});
+}
+function exOf(id,pl){var L=(PLANS[pl||plan]||{ex:[]}).ex;for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i];return EX[id]||null}
+S.names=S.names||{};
+applyPlan(S.planRows);
 // Which workout to open: 1) the one you picked today, 2) one already logged today, 3) next in the A/B rotation
 function initialPlan(){
   var u=S.ui||{};
@@ -196,6 +214,10 @@ function payload(k){
       var a=ses.sets[e.id];if(!a)return;
       a.forEach(function(x,i){if(x&&(x.w!==""||x.r!==""||x.d))rows.push([dt,pl,PLANS[pl].name,e.n,e.id,i+1,x.w,x.r,x.d?1:0])});
     });
+    for(var kx in ses.sets){   // exercises no longer in the plan: keep their logged rows
+      if(PLANS[pl].ex.some(function(e){return e.id===kx}))continue;
+      ses.sets[kx].forEach(function(x,i){if(x&&(x.w!==""||x.r!==""||x.d))rows.push([dt,pl,PLANS[pl].name,S.names[kx]||kx,kx,i+1,x.w,x.r,x.d?1:0])});
+    }
   }
   return {plan:pl,date:dt,rows:rows};
 }
@@ -217,13 +239,15 @@ function pull(){
   status("Loading...","wait");
   GS.withSuccessHandler(function(d){
     var map={};
+    if(d.plan&&d.plan.length){S.planRows=d.plan;applyPlan(S.planRows)}
     d.log.forEach(function(r){ // [date,plan,workout,exercise,exId,set,w,r,done]
+      S.names[r[4]]=r[3];
       var k=r[1]+"|"+r[0];
       if(S.dirty[k])return;                       // keep unsynced local edits
       var s=map[k]||(map[k]={plan:r[1],date:r[0],sets:{}});
-      var e=EX[r[4]];if(!e)return;
+      var e=exOf(r[4],r[1]);
       var a=s.sets[r[4]]||(s.sets[r[4]]=[]);
-      for(var i=0;i<e.s;i++)if(!a[i])a[i]={w:"",r:"",d:false};
+      for(var i=0;i<(e?e.s:0);i++)if(!a[i])a[i]={w:"",r:"",d:false};
       var idx=+r[5]-1;if(!a[idx])a[idx]={w:"",r:"",d:false};
       a[idx]={w:r[6]===""?"":+r[6],r:r[7]===""?"":+r[7],d:+r[8]===1};
     });
@@ -287,7 +311,7 @@ function renderToday(){
 }
 function setPlan(k){plan=k;rememberPlan(k);render()}
 function ensureSets(ses,exId){
-  if(!ses.sets[exId]){ses.sets[exId]=[];for(var i=0;i<EX[exId].s;i++)ses.sets[exId].push({w:"",r:"",d:false})}
+  if(!ses.sets[exId]){ses.sets[exId]=[];for(var i=0;i<exOf(exId,ses.plan).s;i++)ses.sets[exId].push({w:"",r:"",d:false})}
   return ses.sets[exId];
 }
 function setVal(exId,i,f,v){
@@ -297,9 +321,9 @@ function setVal(exId,i,f,v){
 function toggleDone(exId,i){
   var ses=getSession(plan,date,true),a=ensureSets(ses,exId),c=a[i];
   if(c.w===""){var pv=prevSession(exId,date);if(pv){var pa=pv.sets[exId];for(var j=pa.length-1;j>=0;j--){if(pa[j]&&pa[j].w!==""){c.w=pa[j].w;break}}}}
-  if(c.r===""&&!c.d)c.r=EX[exId].lo;
+  if(c.r===""&&!c.d)c.r=exOf(exId,ses.plan).lo;
   c.d=!c.d;markDirty(plan,date);render();
-  if(c.d&&EX[exId].rest>0)startTimer(EX[exId].rest);
+  if(c.d&&exOf(exId,ses.plan).rest>0)startTimer(exOf(exId,ses.plan).rest);
 }
 function finish(){clearTimeout(flushTimer);markDirty(plan,date);flush();alert(GS?"Saved to your Google Sheet. Great work!":"Saved on this phone only.");}
 
@@ -321,7 +345,10 @@ $("timer").onclick=function(){clearInterval(tInt);tInt=null;this.classList.add("
 function topSet(a){var b=null;a.forEach(function(x){if(x&&x.r!==""&&(!b||+x.w>+b.w||(+x.w===+b.w&&+x.r>+b.r)))b=x});return b}
 function renderProgress(){
   var h='<div class="card"><h3>Exercise progress</h3><select onchange="selEx=this.value;render()" style="margin:8px 0">';
-  for(var k in EX)h+='<option value="'+k+'"'+(k===selEx?" selected":"")+'>'+EX[k].n+'</option>';
+  var opts={};for(var k in EX)opts[k]=EX[k].n;
+  S.sessions.forEach(function(s){for(var k in s.sets)if(!opts[k])opts[k]=S.names[k]||k});
+  if(!opts[selEx])selEx=Object.keys(opts)[0];
+  for(var k in opts)h+='<option value="'+k+'"'+(k===selEx?" selected":"")+'>'+opts[k]+'</option>';
   h+='</select>';
   var pts=[];
   S.sessions.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(s){
