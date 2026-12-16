@@ -68,20 +68,26 @@ svg{width:100%;height:auto;display:block}
 // ---------- Plan (edit here to change exercises) ----------
 var PLANS = {
   A: {name:"Full Body A", ex:[
-    {id:"smith_bench",  n:"Smith machine bench press", s:4, lo:6,  hi:8,  rest:150, t:"Control the lowering"},
-    {id:"leg_press",    n:"Leg press (flat)",          s:3, lo:10, hi:12, rest:120, t:"Full range, do not lock knees"},
-    {id:"lat_pd",       n:"Lat pulldown",              s:3, lo:8,  hi:10, rest:120, t:"Neutral / close grip if available"},
-    {id:"ohp",          n:"Seated or Smith overhead press", s:3, lo:8, hi:10, rest:120, t:""},
-    {id:"cable_row",    n:"Cable row",                 s:3, lo:10, hi:12, rest:90,  t:"Squeeze shoulder blades"},
-    {id:"plank",        n:"Plank (seconds)",           s:3, lo:30, hi:45, rest:60,  t:"Enter seconds in the Reps box, weight 0", sec:1}
+    {id:"smith_bench",  n:"A1 - Smith machine bench press", s:4, lo:6,  hi:8,  rest:0,   t:"SUPERSET with A2: no rest between"},
+    {id:"lat_pd",       n:"A2 - Lat pulldown",              s:4, lo:8,  hi:10, rest:120, t:"Rest 2 min after both, then repeat"},
+    {id:"leg_press",    n:"B1 - Leg press (flat)",          s:3, lo:10, hi:12, rest:0,   t:"SUPERSET with B2"},
+    {id:"cable_row",    n:"B2 - Cable row",                 s:3, lo:10, hi:12, rest:90,  t:"Rest 90 s after both"},
+    {id:"ohp",          n:"C1 - Seated or Smith overhead press", s:3, lo:8, hi:10, rest:0, t:"SUPERSET with C2"},
+    {id:"leg_curl",     n:"C2 - Leg curl machine",          s:3, lo:10, hi:12, rest:90,  t:"Rest 90 s after both"},
+    {id:"triceps_pd",   n:"D1 - Cable triceps pushdown",    s:3, lo:10, hi:12, rest:0,   t:"ARMS superset with D2"},
+    {id:"preacher",     n:"D2 - Preacher curl machine",     s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
+    {id:"plank",        n:"E - Plank (seconds)",            s:3, lo:30, hi:45, rest:45,  t:"Enter seconds in the Reps box, weight 0", sec:1}
   ]},
   B: {name:"Full Body B", ex:[
-    {id:"pullup",       n:"Close-grip pull-ups (or lat pulldown)", s:4, lo:5, hi:7, rest:150, t:"Aim 3x8, then add weight. Bodyweight = 0"},
-    {id:"smith_squat",  n:"Smith squat (or leg press)",s:3, lo:8,  hi:10, rest:150, t:""},
-    {id:"smith_incl",   n:"Smith incline bench",       s:3, lo:8,  hi:10, rest:120, t:""},
-    {id:"seated_row",   n:"Seated row machine",        s:3, lo:10, hi:12, rest:90,  t:""},
-    {id:"lat_raise",    n:"Cable lateral raise",       s:3, lo:12, hi:15, rest:60,  t:"Light weight"},
-    {id:"cable_crunch", n:"Cable crunch",              s:3, lo:10, hi:12, rest:60,  t:""}
+    {id:"pullup",       n:"A1 - Close-grip pull-ups (or lat pulldown)", s:4, lo:5, hi:7, rest:0, t:"SUPERSET with A2. Bodyweight = 0; aim 3x8 then add weight"},
+    {id:"smith_incl",   n:"A2 - Smith incline bench",       s:4, lo:8,  hi:10, rest:120, t:"Rest 2 min after both, then repeat"},
+    {id:"smith_squat",  n:"B1 - Smith squat (or leg press)",s:3, lo:8,  hi:10, rest:0,   t:"SUPERSET with B2"},
+    {id:"seated_row",   n:"B2 - Seated row machine",        s:3, lo:10, hi:12, rest:90,  t:"Rest 90 s after both"},
+    {id:"leg_ext",      n:"C1 - Leg extension machine",     s:3, lo:12, hi:15, rest:0,   t:"SUPERSET with C2"},
+    {id:"lat_raise",    n:"C2 - Cable lateral raise",       s:3, lo:12, hi:15, rest:60,  t:"Light weight. Rest 60 s after both"},
+    {id:"oh_tri",       n:"D1 - Overhead cable triceps extension", s:3, lo:10, hi:12, rest:0, t:"ARMS superset with D2"},
+    {id:"hammer",       n:"D2 - Dumbbell hammer curl",      s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
+    {id:"cable_crunch", n:"E - Cable crunch",               s:3, lo:10, hi:12, rest:45,  t:""}
   ]},
   M: {name:"Apartment 25-min", ex:[
     {id:"db_bench",     n:"Dumbbell bench press",      s:3, lo:10, hi:12, rest:30, t:"3 rounds, little rest"},
@@ -257,7 +263,7 @@ function renderToday(){
   var P=PLANS[plan],ses=getSession(plan,date,false)||{sets:{}};
   P.ex.forEach(function(e){
     var prev=prevSession(e.id,date),cur=ses.sets[e.id]||[];
-    h+='<div class="card"><h3>'+e.n+'</h3><div class="meta">'+e.s+' sets x '+e.lo+(e.hi!==e.lo?'-'+e.hi:'')+(e.sec?' sec':' reps')+' &middot; rest '+(e.rest>=60?(e.rest/60)+' min':e.rest+' s')+(e.t?' &middot; '+e.t:'')+'</div>';
+    h+='<div class="card"><h3>'+e.n+'</h3><div class="meta">'+e.s+' sets x '+e.lo+(e.hi!==e.lo?'-'+e.hi:'')+(e.sec?' sec':' reps')+' &middot; '+(e.rest===0?'no rest, go to next':'rest '+(e.rest>=60?(e.rest/60)+' min':e.rest+' s'))+(e.t?' &middot; '+e.t:'')+'</div>';
     var lastW=null;
     if(prev){
       var pa=prev.sets[e.id];h+='<div class="last">Last ('+prev.date+'): '+fmtSets(pa)+'</div>';
@@ -293,7 +299,7 @@ function toggleDone(exId,i){
   if(c.w===""){var pv=prevSession(exId,date);if(pv){var pa=pv.sets[exId];for(var j=pa.length-1;j>=0;j--){if(pa[j]&&pa[j].w!==""){c.w=pa[j].w;break}}}}
   if(c.r===""&&!c.d)c.r=EX[exId].lo;
   c.d=!c.d;markDirty(plan,date);render();
-  if(c.d)startTimer(EX[exId].rest);
+  if(c.d&&EX[exId].rest>0)startTimer(EX[exId].rest);
 }
 function finish(){clearTimeout(flushTimer);markDirty(plan,date);flush();alert(GS?"Saved to your Google Sheet. Great work!":"Saved on this phone only.");}
 
