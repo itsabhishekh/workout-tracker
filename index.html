@@ -69,7 +69,7 @@ svg{width:100%;height:auto;display:block}
 var PLANS = {
   A: {name:"Full Body A", ex:[
     {id:"smith_bench",  n:"A1 - Smith machine bench press", s:4, lo:6,  hi:8,  rest:0,   t:"SUPERSET with A2: no rest between"},
-    {id:"lat_pd",       n:"A2 - Lat pulldown",              s:4, lo:8,  hi:10, rest:120, t:"Rest 2 min after both, then repeat"},
+    {id:"lat_pd",       n:"A2 - Lat pulldown",              s:4, lo:8,  hi:10, rest:90,  t:"Rest 90 s after both, then repeat"},
     {id:"leg_press",    n:"B1 - Leg press (flat)",          s:3, lo:10, hi:12, rest:0,   t:"SUPERSET with B2"},
     {id:"cable_row",    n:"B2 - Cable row",                 s:3, lo:10, hi:12, rest:90,  t:"Rest 90 s after both"},
     {id:"ohp",          n:"C1 - Seated or Smith overhead press", s:3, lo:8, hi:10, rest:0, t:"SUPERSET with C2"},
@@ -80,14 +80,14 @@ var PLANS = {
   ]},
   B: {name:"Full Body B", ex:[
     {id:"pullup",       n:"A1 - Close-grip pull-ups (or lat pulldown)", s:4, lo:5, hi:7, rest:0, t:"SUPERSET with A2. Bodyweight = 0; aim 3x8 then add weight"},
-    {id:"smith_incl",   n:"A2 - Smith incline bench",       s:4, lo:8,  hi:10, rest:120, t:"Rest 2 min after both, then repeat"},
-    {id:"smith_squat",  n:"B1 - Smith squat (or leg press)",s:3, lo:8,  hi:10, rest:0,   t:"SUPERSET with B2"},
-    {id:"seated_row",   n:"B2 - Seated row machine",        s:3, lo:10, hi:12, rest:90,  t:"Rest 90 s after both"},
-    {id:"leg_ext",      n:"C1 - Leg extension machine",     s:3, lo:12, hi:15, rest:0,   t:"SUPERSET with C2"},
-    {id:"lat_raise",    n:"C2 - Cable lateral raise",       s:3, lo:12, hi:15, rest:60,  t:"Light weight. Rest 60 s after both"},
-    {id:"oh_tri",       n:"D1 - Overhead cable triceps extension", s:3, lo:10, hi:12, rest:0, t:"ARMS superset with D2"},
-    {id:"hammer",       n:"D2 - Dumbbell hammer curl",      s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
-    {id:"cable_crunch", n:"E - Cable crunch",               s:3, lo:10, hi:12, rest:45,  t:""}
+    {id:"smith_incl",   n:"A2 - Smith incline bench",       s:4, lo:8,  hi:10, rest:90,  t:"Rest 90 s after both, then repeat"},
+    {id:"smith_squat",  n:"B - Smith squat (or leg press)", s:3, lo:8,  hi:10, rest:90,  t:"NOT a superset: heaviest leg lift, rest fully"},
+    {id:"seated_row",   n:"C1 - Seated row machine",        s:3, lo:10, hi:12, rest:0,   t:"SUPERSET with C2"},
+    {id:"lat_raise",    n:"C2 - Lateral raise (cable one arm, or dumbbell)", s:3, lo:12, hi:15, rest:60, t:"Light. One arm at a time: all reps one side, then the other. Rest 60 s after both"},
+    {id:"leg_ext",      n:"D1 - Leg extension machine",     s:3, lo:12, hi:15, rest:0,   t:"SUPERSET with D2"},
+    {id:"cable_crunch", n:"D2 - Cable crunch",              s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
+    {id:"oh_tri",       n:"E1 - Overhead cable triceps extension", s:3, lo:10, hi:12, rest:0, t:"ARMS superset with E2"},
+    {id:"hammer",       n:"E2 - Dumbbell hammer curl",      s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"}
   ]},
   M: {name:"Apartment 25-min", ex:[
     {id:"db_bench",     n:"Dumbbell bench press",      s:3, lo:10, hi:12, rest:30, t:"3 rounds, little rest"},
