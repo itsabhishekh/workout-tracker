@@ -22,8 +22,8 @@ main{padding:12px 12px 0;max-width:640px;margin:auto}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0b1220;border-top:1px solid var(--line);z-index:6}
 nav button{flex:1;padding:14px 0;background:none;border:0;color:var(--mut);font-size:14px}
 nav button.on{color:var(--acc);font-weight:bold}
-.tabs{display:flex;gap:8px;margin-bottom:12px}
-.tabs button{flex:1;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.tabs button{flex:1 1 40%;padding:12px 4px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:14px}
 .tabs button.on{background:var(--acc);color:#04202e;font-weight:bold;border-color:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
 .card h3{margin:0 0 2px;font-size:16px}
@@ -89,13 +89,24 @@ var DEFAULT_PLANS = {
     {id:"oh_tri",       n:"E1 - Overhead cable triceps extension", s:3, lo:10, hi:12, rest:0, t:"ARMS superset with E2"},
     {id:"hammer",       n:"E2 - Dumbbell hammer curl",      s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"}
   ]},
-  M: {name:"Apartment 25-min", ex:[
+  M: {name:"Apartment 1", ex:[
     {id:"db_bench",     n:"Dumbbell bench press",      s:3, lo:10, hi:12, rest:30, t:"3 rounds, little rest"},
     {id:"goblet",       n:"Goblet squat (KB/DB)",      s:3, lo:12, hi:12, rest:30, t:""},
     {id:"db_row",       n:"One-arm dumbbell row (per side)", s:3, lo:10, hi:10, rest:30, t:""},
     {id:"db_press",     n:"Dumbbell shoulder press",   s:3, lo:10, hi:10, rest:30, t:""},
     {id:"kb_swing",     n:"Kettlebell swing",          s:3, lo:15, hi:15, rest:30, t:""},
     {id:"plank2",       n:"Plank (seconds)",           s:3, lo:30, hi:30, rest:30, t:"Seconds in Reps box", sec:1}
+  ]  },
+  M2: {name:"Apartment 2", ex:[
+    {id:"lat_pd2",      n:"A1 - Lat pulldown (functional trainer, high pulley)", s:3, lo:10, hi:12, rest:0, t:"SUPERSET with A2. Apartment session 2"},
+    {id:"db_incl",      n:"A2 - Incline dumbbell press",   s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
+    {id:"goblet",       n:"B1 - Goblet squat (KB/DB)",     s:3, lo:12, hi:12, rest:0,   t:"SUPERSET with B2"},
+    {id:"leg_curl2",    n:"B2 - Leg curl machine",         s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
+    {id:"cable_row2",   n:"C1 - Functional trainer row (seated or standing)", s:3, lo:10, hi:12, rest:0, t:"SUPERSET with C2"},
+    {id:"db_press",     n:"C2 - Dumbbell or machine shoulder press", s:3, lo:10, hi:10, rest:60, t:"Rest 60 s after both"},
+    {id:"triceps_pd2",  n:"D1 - Cable triceps pushdown",   s:3, lo:10, hi:12, rest:0,   t:"ARMS superset with D2"},
+    {id:"hammer",       n:"D2 - Dumbbell hammer curl",     s:3, lo:10, hi:12, rest:45,  t:"Rest 45 s after both"},
+    {id:"plank2",       n:"E - Plank (seconds)",           s:3, lo:30, hi:45, rest:30,  t:"Seconds in Reps box, weight 0", sec:1}
   ]}
 };
 var STEP = 5; // suggested weight jump (lb)
@@ -148,7 +159,7 @@ function $(id){return document.getElementById(id)}
 // If the sheet has no valid plan yet, the built-in default above is used.
 var PLANS={},EX={};
 function applyPlan(rows){
-  var P={A:{name:"Full Body A",ex:[]},B:{name:"Full Body B",ex:[]},M:{name:"Apartment 25-min",ex:[]}},ok=0;
+  var P={A:{name:"Full Body A",ex:[]},B:{name:"Full Body B",ex:[]},M:{name:"Apartment 1",ex:[]},M2:{name:"Apartment 2",ex:[]}},ok=0;
   (rows||[]).slice().sort(function(a,b){return (+a[1]||0)-(+b[1]||0)}).forEach(function(r){
     var w=String(r[0]).trim().toUpperCase();if(!P[w])return;
     var id=String(r[2]).trim(),nm=String(r[3]).trim(),n=Math.round(+r[4]),lo=+r[5],hi=+r[6],rest=+r[7];
@@ -157,6 +168,7 @@ function applyPlan(rows){
     P[w].ex.push({id:id,n:nm,s:n,lo:lo,hi:hi,rest:rest,t:String(r[8]==null?"":r[8]),sec:String(r[9]==null?"":r[9]).trim().toUpperCase()==="Y"?1:0});ok++;
   });
   if(!P.A.ex.length||!P.B.ex.length)P=DEFAULT_PLANS;   // sheet plan unusable: fall back
+  else if(!P.M2.ex.length)P.M2=DEFAULT_PLANS.M2;        // sheet not upgraded yet: use built-in Apartment 2
   PLANS=P;EX={};
   for(var k in PLANS)PLANS[k].ex.forEach(function(e){if(!EX[e.id])EX[e.id]=e});
 }
@@ -171,7 +183,7 @@ function initialPlan(){
   S.sessions.forEach(function(s){
     if(!hasData(s))return;
     if(s.date===t)todays=s.plan;
-    if(s.plan!=="M"&&s.date<t&&(!last||s.date>last.date))last=s;
+    if(s.plan!=="M"&&s.plan!=="M2"&&s.date<t&&(!last||s.date>last.date))last=s;
   });
   if(todays)return todays;
   return last?(last.plan==="A"?"B":"A"):"A";
@@ -282,7 +294,7 @@ function weekCount(){
 function renderToday(){
   var h='<div class="stat"><div><b>'+weekCount()+'/3</b><span>workouts this week</span></div><div><b>'+S.sessions.filter(hasData).length+'</b><span>total sessions</span></div></div>';
   h+='<div class="tabs">';
-  ["A","B","M"].forEach(function(k){h+='<button class="'+(plan===k?"on":"")+'" onclick="setPlan(\''+k+'\')">'+(k==="M"?"Apartment":"Full Body "+k)+'</button>'});
+  ["A","B","M","M2"].forEach(function(k){h+='<button class="'+(plan===k?"on":"")+'" onclick="setPlan(\''+k+'\')">'+({A:"Full Body A",B:"Full Body B",M:"Apartment 1",M2:"Apartment 2"})[k]+'</button>'});
   h+='</div><div class="flex" style="margin-bottom:12px"><input type="date" value="'+date+'" onchange="date=this.value;render()"></div>';
   var P=PLANS[plan],ses=getSession(plan,date,false)||{sets:{}};
   P.ex.forEach(function(e){
