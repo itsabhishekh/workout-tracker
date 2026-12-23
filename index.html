@@ -51,6 +51,12 @@ th{color:var(--mut);font-weight:normal;font-size:11px}
 svg{width:100%;height:auto;display:block}
 .hide{display:none}
 .flex{display:flex;gap:8px}
+.ss{border-left:6px solid var(--c);position:relative}
+.ss.f{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-style:dashed}
+.ss.m{margin-bottom:0;margin-top:-1px;border-radius:0;border-bottom-style:dashed}
+.ss.l{margin-top:-1px;border-top-left-radius:0;border-top-right-radius:0}
+.ss.f,.ss.m,.ss.l{background:linear-gradient(90deg,color-mix(in srgb,var(--c) 14%,var(--card)),var(--card) 55%)}
+.tag{display:inline-block;font-size:10px;font-weight:bold;letter-spacing:.5px;color:#04202e;background:var(--c);border-radius:6px;padding:2px 7px;margin-bottom:6px}
 .ed label{display:block;color:var(--mut);font-size:11px;margin:6px 0 2px}
 .ed .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .ed .acts{display:flex;gap:8px;margin-top:10px}
@@ -303,9 +309,10 @@ function renderToday(){
   h+='</div><div class="flex" style="margin-bottom:12px"><input type="date" value="'+date+'" onchange="date=this.value;render()"><button class="btn sec" style="width:auto;margin:0;padding:0 18px" onclick="startEdit()">Edit</button></div>';
   if(ED&&ED.key===plan){$("main").innerHTML=h+renderEditor();return}
   var P=PLANS[plan],ses=getSession(plan,date,false)||{sets:{}};
-  P.ex.forEach(function(e){
+  var G=ssInfo(P.ex,function(e){return e.rest});
+  P.ex.forEach(function(e,ix){
     var prev=prevSession(e.id,date),cur=ses.sets[e.id]||[];
-    h+='<div class="card"><h3>'+e.n+'</h3><div class="meta">'+e.s+' sets x '+e.lo+(e.hi!==e.lo?'-'+e.hi:'')+(e.sec?' sec':' reps')+' &middot; '+(e.rest===0?'no rest, go to next':'rest '+(e.rest>=60?(e.rest/60)+' min':e.rest+' s'))+(e.t?' &middot; '+e.t:'')+'</div>';
+    h+='<div class="card'+ssCls(G[ix])+'"'+ssAttr(G[ix])+'>'+ssTag(G[ix])+'<h3>'+e.n+'</h3><div class="meta">'+e.s+' sets x '+e.lo+(e.hi!==e.lo?'-'+e.hi:'')+(e.sec?' sec':' reps')+' &middot; '+(e.rest===0?'no rest, go to next':'rest '+(e.rest>=60?(e.rest/60)+' min':e.rest+' s'))+(e.t?' &middot; '+e.t:'')+'</div>';
     var lastW=null;
     if(prev){
       var pa=prev.sets[e.id];h+='<div class="last">Last ('+prev.date+'): '+fmtSets(pa)+'</div>';
@@ -327,6 +334,22 @@ function renderToday(){
   h+='<div class="note">Entries save automatically to your Google Sheet (see status at top right). Weight boxes show last session\'s weight as a hint.</div>';
   $("main").innerHTML=h;
 }
+var SS_PAL=["#38bdf8","#c084fc","#fbbf24","#f472b6","#4ade80"];
+// consecutive exercises joined by "rest 0" form one superset group: returns per-index {c:colour, p:'f|m|l', n:position, t:size} or null for singles
+function ssInfo(list,restOf){
+  var out=[],gi=0,i=0;
+  while(i<list.length){
+    var j=i;while(j<list.length-1&&(+restOf(list[j])||0)===0)j++;
+    var size=j-i+1;
+    for(var k=i;k<=j;k++)out[k]=size>1?{c:SS_PAL[gi%SS_PAL.length],p:k===i?"f":(k===j?"l":"m"),n:k-i+1,t:size}:null;
+    if(size>1)gi++;
+    i=j+1;
+  }
+  return out;
+}
+function ssCls(g){return g?" ss "+g.p:""}
+function ssAttr(g){return g?' style="--c:'+g.c+'"':""}
+function ssTag(g){return g?'<div class="tag">SUPERSET '+g.n+' of '+g.t+'</div>':""}
 function setPlan(k){if(ED&&!confirm('Discard your unsaved plan edits?'))return;ED=null;plan=k;rememberPlan(k);render()}
 function ensureSets(ses,exId){
   if(!ses.sets[exId])ses.sets[exId]=[];
@@ -358,12 +381,13 @@ function startEdit(){
 function esc(x){return String(x).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 function renderEditor(){
   var h='<div class="note" style="color:#f59e0b">Editing <b>'+esc(PLANS[ED.key].name)+'</b>. Put two exercises next to each other for a superset (first one: rest 0). Your logged history is never deleted.</div>';
+  var EG=ssInfo(ED.ex,function(e){return e.rest===""?0:e.rest});
   ED.ex.forEach(function(e,i){
-    h+='<div class="card ed"><label>Exercise name</label><input type="text" value="'+esc(e.n)+'" oninput="edSet('+i+',\'n\',this.value)">'
+    h+='<div class="card ed'+ssCls(EG[i])+'"'+ssAttr(EG[i])+'>'+ssTag(EG[i])+'<label>Exercise name</label><input type="text" value="'+esc(e.n)+'" oninput="edSet('+i+',\'n\',this.value)">'
      +'<div class="g4"><div><label>Sets</label><input type="number" inputmode="numeric" value="'+esc(e.s)+'" oninput="edSet('+i+',\'s\',this.value)"></div>'
      +'<div><label>Reps low</label><input type="number" inputmode="numeric" value="'+esc(e.lo)+'" oninput="edSet('+i+',\'lo\',this.value)"></div>'
      +'<div><label>Reps high</label><input type="number" inputmode="numeric" value="'+esc(e.hi)+'" oninput="edSet('+i+',\'hi\',this.value)"></div>'
-     +'<div><label>Rest (s)</label><input type="number" inputmode="numeric" value="'+esc(e.rest)+'" oninput="edSet('+i+',\'rest\',this.value)"></div></div>'
+     +'<div><label>Rest (s)</label><input type="number" inputmode="numeric" value="'+esc(e.rest)+'" onchange="edSet('+i+',\'rest\',this.value);render()" oninput="edSet('+i+',\'rest\',this.value)"></div></div>'
      +'<label>Notes</label><input type="text" value="'+esc(e.t)+'" oninput="edSet('+i+',\'t\',this.value)">'
      +'<label style="margin-top:8px"><input type="checkbox" '+(e.sec?'checked':'')+' onchange="edSet('+i+',\'sec\',this.checked?1:0)"> Timed exercise (reps box = seconds, e.g. plank)</label>'
      +'<div class="acts"><button onclick="edMove('+i+',-1)"'+(i===0?' disabled':'')+'>&#9650;</button><button onclick="edMove('+i+',1)"'+(i===ED.ex.length-1?' disabled':'')+'>&#9660;</button><button class="del" onclick="edDel('+i+')">Delete</button></div></div>';
