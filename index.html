@@ -33,7 +33,7 @@ nav button.on{color:var(--acc);font-weight:bold}
 .row{display:grid;grid-template-columns:30px 1fr 1fr 44px;gap:8px;align-items:center;margin-bottom:6px}
 .row .n{color:var(--mut);text-align:center}
 .hd{color:var(--mut);font-size:11px;text-align:center;margin-bottom:2px}
-input[type=number],input[type=date],select{width:100%;padding:12px 8px;font-size:16px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt)}
+input[type=number],input[type=date],input[type=text],select{width:100%;padding:12px 8px;font-size:16px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--txt)}
 input.w{text-align:center}
 .chk{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:none;color:var(--bg);font-size:22px}
 .chk.on{background:var(--ok);border-color:var(--ok)}
@@ -51,6 +51,11 @@ th{color:var(--mut);font-weight:normal;font-size:11px}
 svg{width:100%;height:auto;display:block}
 .hide{display:none}
 .flex{display:flex;gap:8px}
+.ed label{display:block;color:var(--mut);font-size:11px;margin:6px 0 2px}
+.ed .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.ed .acts{display:flex;gap:8px;margin-top:10px}
+.ed .acts button{flex:1;padding:12px 0;border-radius:10px;border:1px solid var(--line);background:#0b1220;color:var(--txt);font-size:16px}
+.ed .acts button.del{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -132,7 +137,7 @@ function api(action,args,okCb,failCb){
 }
 function gsCall(){
   var s=null,f=null,o={withSuccessHandler:function(x){s=x;return o},withFailureHandler:function(x){f=x;return o}};
-  ["getAll","saveSession","saveBody","deleteBody"].forEach(function(n){o[n]=function(){api(n,Array.prototype.slice.call(arguments),s,f)}});
+  ["getAll","saveSession","saveBody","deleteBody","savePlan"].forEach(function(n){o[n]=function(){api(n,Array.prototype.slice.call(arguments),s,f)}});
   return o;
 }
 var GS = CFG ? {withSuccessHandler:function(x){return gsCall().withSuccessHandler(x)},withFailureHandler:function(x){return gsCall().withFailureHandler(x)}} : null;
@@ -295,7 +300,8 @@ function renderToday(){
   var h='<div class="stat"><div><b>'+weekCount()+'/3</b><span>workouts this week</span></div><div><b>'+S.sessions.filter(hasData).length+'</b><span>total sessions</span></div></div>';
   h+='<div class="tabs">';
   ["A","B","M","M2"].forEach(function(k){h+='<button class="'+(plan===k?"on":"")+'" onclick="setPlan(\''+k+'\')">'+({A:"Full Body A",B:"Full Body B",M:"Apartment 1",M2:"Apartment 2"})[k]+'</button>'});
-  h+='</div><div class="flex" style="margin-bottom:12px"><input type="date" value="'+date+'" onchange="date=this.value;render()"></div>';
+  h+='</div><div class="flex" style="margin-bottom:12px"><input type="date" value="'+date+'" onchange="date=this.value;render()"><button class="btn sec" style="width:auto;margin:0;padding:0 18px" onclick="startEdit()">Edit</button></div>';
+  if(ED&&ED.key===plan){$("main").innerHTML=h+renderEditor();return}
   var P=PLANS[plan],ses=getSession(plan,date,false)||{sets:{}};
   P.ex.forEach(function(e){
     var prev=prevSession(e.id,date),cur=ses.sets[e.id]||[];
@@ -321,10 +327,12 @@ function renderToday(){
   h+='<div class="note">Entries save automatically to your Google Sheet (see status at top right). Weight boxes show last session\'s weight as a hint.</div>';
   $("main").innerHTML=h;
 }
-function setPlan(k){plan=k;rememberPlan(k);render()}
+function setPlan(k){if(ED&&!confirm('Discard your unsaved plan edits?'))return;ED=null;plan=k;rememberPlan(k);render()}
 function ensureSets(ses,exId){
-  if(!ses.sets[exId]){ses.sets[exId]=[];for(var i=0;i<exOf(exId,ses.plan).s;i++)ses.sets[exId].push({w:"",r:"",d:false})}
-  return ses.sets[exId];
+  if(!ses.sets[exId])ses.sets[exId]=[];
+  var a=ses.sets[exId],e=exOf(exId,ses.plan);
+  while(e&&a.length<e.s)a.push({w:"",r:"",d:false});
+  return a;
 }
 function setVal(exId,i,f,v){
   var ses=getSession(plan,date,true),a=ensureSets(ses,exId);
@@ -338,6 +346,57 @@ function toggleDone(exId,i){
   if(c.d&&exOf(exId,ses.plan).rest>0)startTimer(exOf(exId,ses.plan).rest);
 }
 function finish(){clearTimeout(flushTimer);markDirty(plan,date);flush();alert(GS?"Saved to your Google Sheet. Great work!":"Saved on this phone only.");}
+
+
+// ---------- Plan editor (add / delete / reorder / change sets, reps, rest; saved to the Plan tab) ----------
+var ED=null;
+function startEdit(){
+  if(!GS){alert("Connect to your Sheet first");return}
+  ED={key:plan,ex:PLANS[plan].ex.map(function(e){return {id:e.id,n:e.n,s:e.s,lo:e.lo,hi:e.hi,rest:e.rest,t:e.t||"",sec:e.sec?1:0}})};
+  render();window.scrollTo(0,0);
+}
+function esc(x){return String(x).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function renderEditor(){
+  var h='<div class="note" style="color:#f59e0b">Editing <b>'+esc(PLANS[ED.key].name)+'</b>. Put two exercises next to each other for a superset (first one: rest 0). Your logged history is never deleted.</div>';
+  ED.ex.forEach(function(e,i){
+    h+='<div class="card ed"><label>Exercise name</label><input type="text" value="'+esc(e.n)+'" oninput="edSet('+i+',\'n\',this.value)">'
+     +'<div class="g4"><div><label>Sets</label><input type="number" inputmode="numeric" value="'+esc(e.s)+'" oninput="edSet('+i+',\'s\',this.value)"></div>'
+     +'<div><label>Reps low</label><input type="number" inputmode="numeric" value="'+esc(e.lo)+'" oninput="edSet('+i+',\'lo\',this.value)"></div>'
+     +'<div><label>Reps high</label><input type="number" inputmode="numeric" value="'+esc(e.hi)+'" oninput="edSet('+i+',\'hi\',this.value)"></div>'
+     +'<div><label>Rest (s)</label><input type="number" inputmode="numeric" value="'+esc(e.rest)+'" oninput="edSet('+i+',\'rest\',this.value)"></div></div>'
+     +'<label>Notes</label><input type="text" value="'+esc(e.t)+'" oninput="edSet('+i+',\'t\',this.value)">'
+     +'<label style="margin-top:8px"><input type="checkbox" '+(e.sec?'checked':'')+' onchange="edSet('+i+',\'sec\',this.checked?1:0)"> Timed exercise (reps box = seconds, e.g. plank)</label>'
+     +'<div class="acts"><button onclick="edMove('+i+',-1)"'+(i===0?' disabled':'')+'>&#9650;</button><button onclick="edMove('+i+',1)"'+(i===ED.ex.length-1?' disabled':'')+'>&#9660;</button><button class="del" onclick="edDel('+i+')">Delete</button></div></div>';
+  });
+  h+='<button class="btn sec" onclick="edAdd()">+ Add exercise</button><button class="btn" onclick="edSave()">Save plan</button><button class="btn sec" onclick="edCancel()">Cancel</button>';
+  return h;
+}
+function edSet(i,f,v){ED.ex[i][f]=v}
+function edMove(i,d){var j=i+d;if(j<0||j>=ED.ex.length)return;var t=ED.ex[i];ED.ex[i]=ED.ex[j];ED.ex[j]=t;render()}
+function edDel(i){if(!confirm('Delete "'+ED.ex[i].n+'" from this workout? Its past logs stay in your Sheet.'))return;ED.ex.splice(i,1);render()}
+function edAdd(){ED.ex.push({id:"x"+Date.now().toString(36),n:"New exercise",s:3,lo:10,hi:12,rest:60,t:"",sec:0});render();window.scrollTo(0,document.body.scrollHeight)}
+function edCancel(){ED=null;render()}
+function edSave(){
+  var list=[];
+  for(var i=0;i<ED.ex.length;i++){
+    var e=ED.ex[i],nm=String(e.n).trim(),s=Math.round(+e.s),lo=+e.lo,hi=(e.hi===""||e.hi==null)?lo:+e.hi,rest=(e.rest===""||e.rest==null)?0:+e.rest;
+    if(!nm){alert("Exercise "+(i+1)+" needs a name");return}
+    if(!(s>=1)||!(lo>0)||!(hi>=lo)||!(rest>=0)){alert('Check "'+nm+'": sets must be 1 or more, reps low above 0, reps high not below low, rest 0 or more');return}
+    list.push({id:e.id,n:nm,s:s,lo:lo,hi:hi,rest:rest,t:String(e.t||"").trim(),sec:e.sec?1:0});
+  }
+  if(!list.length){alert("A workout needs at least one exercise");return}
+  var rows=[];
+  ["A","B","M","M2"].forEach(function(k){
+    var L=k===ED.key?list:PLANS[k].ex;
+    L.forEach(function(e,j){rows.push([k,j+1,e.id,e.n,e.s,e.lo,e.hi,e.rest,e.t||"",e.sec?"Y":""])});
+  });
+  status("Saving plan...","wait");
+  GS.withSuccessHandler(function(){
+    S.planRows=rows;applyPlan(rows);cacheSave();ED=null;status("Plan saved","ok");render();
+  }).withFailureHandler(function(err){
+    status("Plan not saved","bad");alert("Could not save the plan ("+(err&&err.message?err.message:err)+"). Your edits are still on screen. Check the connection and press Save plan again.");
+  }).savePlan(rows);
+}
 
 // ---------- Timer ----------
 var tInt=null,tLeft=0;
