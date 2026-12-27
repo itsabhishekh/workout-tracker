@@ -101,13 +101,13 @@ var DEFAULT_PLANS = {
     {id:"hammer",       n:"E2 - Dumbbell hammer curl",      s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"}
   ]},
   M: {name:"Apartment 1", ex:[
-    {id:"db_bench",     n:"Dumbbell bench press",      s:3, lo:10, hi:12, rest:30, t:"3 rounds, little rest"},
-    {id:"goblet",       n:"Goblet squat (KB/DB)",      s:3, lo:12, hi:12, rest:30, t:""},
-    {id:"db_row",       n:"One-arm dumbbell row (per side)", s:3, lo:10, hi:10, rest:30, t:""},
-    {id:"db_press",     n:"Dumbbell shoulder press",   s:3, lo:10, hi:10, rest:30, t:""},
-    {id:"kb_swing",     n:"Kettlebell swing",          s:3, lo:15, hi:15, rest:30, t:""},
-    {id:"plank2",       n:"Plank (seconds)",           s:3, lo:30, hi:30, rest:30, t:"Seconds in Reps box", sec:1}
-  ]  },
+    {id:"db_bench",     n:"A1 - Dumbbell bench press",      s:3, lo:10, hi:12, rest:0,  t:"SUPERSET with A2: no rest between"},
+    {id:"db_row",       n:"A2 - One-arm dumbbell row (per side)", s:3, lo:10, hi:10, rest:45, t:"Rest 45 s after both"},
+    {id:"db_press",     n:"B1 - Dumbbell shoulder press",   s:3, lo:10, hi:10, rest:0,  t:"SUPERSET with B2"},
+    {id:"goblet",       n:"B2 - Goblet squat (KB/DB)",      s:3, lo:12, hi:12, rest:45, t:"Rest 45 s after both"},
+    {id:"kb_swing",     n:"C1 - Kettlebell swing",          s:3, lo:15, hi:15, rest:0,  t:"SUPERSET with C2"},
+    {id:"plank2",       n:"C2 - Plank (seconds)",           s:3, lo:30, hi:30, rest:30, t:"Seconds in Reps box, weight 0", sec:1}
+  ]},
   M2: {name:"Apartment 2", ex:[
     {id:"lat_pd2",      n:"A1 - Lat pulldown (functional trainer, high pulley)", s:3, lo:10, hi:12, rest:0, t:"SUPERSET with A2. Apartment session 2"},
     {id:"db_incl",      n:"A2 - Incline dumbbell press",   s:3, lo:10, hi:12, rest:60,  t:"Rest 60 s after both"},
@@ -442,8 +442,9 @@ function renderProgress(){
   var h='<div class="card"><h3>Exercise progress</h3><select onchange="selEx=this.value;render()" style="margin:8px 0">';
   var opts={};for(var k in EX)opts[k]=EX[k].n;
   S.sessions.forEach(function(s){for(var k in s.sets)if(!opts[k])opts[k]=S.names[k]||k});
-  if(!opts[selEx])selEx=Object.keys(opts)[0];
-  for(var k in opts)h+='<option value="'+k+'"'+(k===selEx?" selected":"")+'>'+opts[k]+'</option>';
+  if(!opts[selEx])selEx=Object.keys(opts).sort(function(x,y){return String(opts[x]).replace(/^[A-Z]\d?\s*-\s*/,'').toLowerCase()<String(opts[y]).replace(/^[A-Z]\d?\s*-\s*/,'').toLowerCase()?-1:1})[0];
+  var plain=function(n){return String(n).replace(/^[A-Z]\d?\s*-\s*/,"")};   // drop the "A1 - " order prefix
+  Object.keys(opts).sort(function(x,y){var a=plain(opts[x]).toLowerCase(),b=plain(opts[y]).toLowerCase();return a<b?-1:(a>b?1:0)}).forEach(function(k){h+='<option value="'+k+'"'+(k===selEx?" selected":"")+'>'+esc(plain(opts[k]))+'</option>'});
   h+='</select>';
   var pts=[];
   S.sessions.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(s){
